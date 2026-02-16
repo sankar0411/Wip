@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Work In Progress</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<style>
+:root{
+  --primary:#225680;
+  --accent:#2e8b57;
+}
+*{box-sizing:border-box}
+
+body{
+  margin:0;
+  font-family:"Segoe UI",Arial,sans-serif;
+  background:#000;
+}
+
+/* HEADER */
+.header{
+  background:var(--primary);
+  color:#fff;
+  padding:20px;
+  text-align:center;
+  position:relative;   /* IMPORTANT for datetime position */
+}
+
+/* DATE TIME TOP RIGHT */
+#datetime{
+  position:absolute;
+  right:20px;
+  top:50%;
+  transform:translateY(-50%);
+  font-size:16px;
+  opacity:0.9;
+}
+
+/* BACKGROUND */
+.page-bg{
+  min-height:calc(100vh - 90px);
+  background:
+    linear-gradient(rgba(253,253,254,0.995),rgba(113,165,207,0.45)),
+    url("C:\\Users\\sanka\\OneDrive\\Pictures\\volvo.jpg");
+  background-size:cover;
+  background-position:center;
+  padding:40px 15px;
+}
+
+.card{
+  max-width:900px;
+  margin:auto;
+  background:white;
+  padding:30px;
+  border-radius:14px;
+  box-shadow:0 20px 40px rgba(0,0,0,0.25);
+}
+
+.row{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:20px;
+}
+
+.input-group{
+  margin-bottom:18px;
+}
+
+label{
+  font-size:13px;
+  font-weight:600;
+  display:block;
+  margin-bottom:6px;
+}
+
+input,select{
+  width:100%;
+  padding:12px;
+  border-radius:8px;
+  border:1px solid #ccc;
+}
+
+button{
+  background:var(--accent);
+  color:#fff;
+  padding:12px 26px;
+  border:none;
+  border-radius:10px;
+  cursor:pointer;
+}
+
+button.secondary{background:#666}
+
+.actions{
+  display:flex;
+  gap:15px;
+  margin-top:20px;
+}
+
+.issue-card{
+  border:1px solid #ddd;
+  padding:15px;
+  border-radius:10px;
+  margin-bottom:15px;
+  background:#fafafa;
+}
+
+.hidden{display:none}
+
+@media(max-width:768px){
+  .row{grid-template-columns:1fr}
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+  <h2>Work In Progress</h2>
+  <div id="datetime"></div> <!-- DATE TIME HERE -->
+</div>
+
+<div class="page-bg">
+
+<div class="card" id="vehicleSection">
+  <h3>Vehicle Details</h3>
+
+  <div class="row">
+    <div class="input-group">
+      <label>Model</label>
+      <select id="model">
+        <option>XC60</option>
+        <option>XC90</option>
+        <option>EX30</option>
+      </select>
+    </div>
+
+    <div class="input-group">
+      <label>Car Number</label>
+      <input id="carNo">
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="input-group">
+      <label>Stockage</label>
+      <input id="stockage">
+    </div>
+
+    <div class="input-group">
+      <label>Tent FC</label>
+      <input id="tent">
+    </div>
+  </div>
+
+  <button onclick="goToIssues()">Next →</button>
+</div>
+
+<div class="card hidden" id="issueSection">
+  <h3>Issue Details</h3>
+
+  <div id="issuesContainer"></div>
+
+  <div class="actions">
+    <button onclick="addIssue()">+ Add Issue</button>
+    <button class="secondary" onclick="goBack()">← Back</button>
+    <button onclick="saveAll()">Save & Download Excel</button>
+  </div>
+</div>
+
+</div>
+
+<datalist id="issueHistory"></datalist>
+
+<script>
+/* LIVE DATE TIME */
+function updateTime(){
+  document.getElementById("datetime").textContent =
+    new Date().toLocaleString();
+}
+updateTime();
+setInterval(updateTime,1000);
+
+/* MAIN LOGIC */
+let carData={};
+
+function goToIssues(){
+  carData={
+    model:model.value,
+    carNo:carNo.value,
+    stockage:stockage.value,
+    tent:tent.value,
+    issues:[]
+  };
+  vehicleSection.classList.add("hidden");
+  issueSection.classList.remove("hidden");
+  loadIssueHistory();
+}
+
+function goBack(){
+  issueSection.classList.add("hidden");
+  vehicleSection.classList.remove("hidden");
+}
+
+function addIssue(){
+  const div=document.createElement("div");
+  div.className="issue-card";
+  div.innerHTML=`
+    <label>Issue Description</label>
+    <input list="issueHistory" class="issue">
+
+    <label>Repair Time (min)</label>
+    <input type="number" class="repair">
+
+    <label>Part Available</label>
+    <select class="available">
+      <option>Yes</option>
+      <option>No</option>
+    </select>
+
+    <label>Part Status</label>
+    <input class="status">
+
+    <label>ETA</label>
+    <input type="date" class="eta">
+  `;
+  issuesContainer.appendChild(div);
+}
+
+function saveAll(){
+  carData.issues=[];
+
+  document.querySelectorAll(".issue-card").forEach(i=>{
+    carData.issues.push({
+      description:i.querySelector(".issue").value,
+      repair:i.querySelector(".repair").value,
+      available:i.querySelector(".available").value,
+      status:i.querySelector(".status").value,
+      eta:i.querySelector(".eta").value
+    });
+  });
+
+  let history=JSON.parse(localStorage.getItem("history"))||[];
+  history.push(carData);
+  localStorage.setItem("history",JSON.stringify(history));
+
+  downloadExcel();
+  alert("Saved & Excel Downloaded");
+  location.reload();
+}
+
+function loadIssueHistory(){
+  issueHistory.innerHTML="";
+  const history=JSON.parse(localStorage.getItem("history"))||[];
+  const set=new Set();
+  history.forEach(c=>{
+    if(c.issues){
+      c.issues.forEach(i=>set.add(i.description));
+    }
+  });
+  set.forEach(v=>{
+    const o=document.createElement("option");
+    o.value=v;
+    issueHistory.appendChild(o);
+  });
+}
+
+/* EXCEL DOWNLOAD */
+function downloadExcel(){
+  const rows=[];
+
+  carData.issues.forEach(i=>{
+    rows.push({
+      Model:carData.model,
+      CarNumber:carData.carNo,
+      Stockage:carData.stockage,
+      TentFC:carData.tent,
+      Issue:i.description,
+      RepairTime:i.repair,
+      PartAvailable:i.available,
+      PartStatus:i.status,
+      ETA:i.eta
+    });
+  });
+
+  const ws=XLSX.utils.json_to_sheet(rows);
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,"QualityCheck");
+  XLSX.writeFile(wb,`Digital_Quality_${carData.carNo||"Data"}.xlsx`);
+}
+</script>
+
+</body>
+</html>
